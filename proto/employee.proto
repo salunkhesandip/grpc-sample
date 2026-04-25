@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package employee;
+
+// Employee message definition
+message Employee {
+    int32 id = 1;
+    string name = 2;
+    string email = 3;
+    string department = 4;
+    double salary = 5;
+}
+
+// Request to create an employee
+message CreateEmployeeRequest {
+    string name = 1;
+    string email = 2;
+    string department = 3;
+    double salary = 4;
+}
+
+// Request to get an employee
+message GetEmployeeRequest {
+    int32 id = 1;
+}
+
+// Request to update an employee
+message UpdateEmployeeRequest {
+    int32 id = 1;
+    string name = 2;
+    string email = 3;
+    string department = 4;
+    double salary = 5;
+}
+
+// Request to delete an employee
+message DeleteEmployeeRequest {
+    int32 id = 1;
+}
+
+// Response wrapper
+message EmployeeResponse {
+    bool success = 1;
+    string message = 2;
+    Employee employee = 3;
+}
+
+// List response
+message ListEmployeesResponse {
+    repeated Employee employees = 1;
+}
+
+// Empty response
+message Empty {}
+
+// EmployeeService defines CRUD operations for employees
+service EmployeeService {
+    rpc CreateEmployee(CreateEmployeeRequest) returns (EmployeeResponse);
+    rpc GetEmployee(GetEmployeeRequest) returns (EmployeeResponse);
+    rpc ListEmployees(Empty) returns (ListEmployeesResponse);
+    rpc UpdateEmployee(UpdateEmployeeRequest) returns (EmployeeResponse);
+    rpc DeleteEmployee(DeleteEmployeeRequest) returns (EmployeeResponse);
+}
