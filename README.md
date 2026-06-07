@@ -1,225 +1,181 @@
 # gRPC Sample - Employee Service
 
-A sample gRPC service demonstrating a complete CRUD API for employee management using Python.
+This repository contains a small Python gRPC service for employee CRUD operations. The service contract lives in `proto/employee.proto`, the server keeps employee records in memory, and the sample client exercises the API over gRPC.
 
-## Project Structure
+## What This Repo Includes
+
+- Unary gRPC CRUD operations for employees
+- Protocol Buffer schema plus checked-in generated Python stubs
+- A synchronous server implementation and an async client example
+- Pytest coverage for the core service behavior
+
+## Project Layout
 
 ```
 grpc-sample/
 ├── app/
-│   ├── __init__.py
-│   ├── server.py          # gRPC server implementation
-│   ├── client.py          # gRPC client example
+│   ├── client.py              # Async example client
+│   ├── server.py              # EmployeeService implementation and server bootstrap
 │   └── pb2/
-│       └── __init__.py
+│       ├── employee_pb2.py
+│       └── employee_pb2_grpc.py
 ├── proto/
-│   └── employee.proto     # Protocol Buffer definitions
+│   └── employee.proto         # Source of truth for messages and RPCs
 ├── tests/
-│   ├── __init__.py
 │   └── test_employee_service.py
-├── pyproject.toml         # Project configuration
-└── README.md
+├── Makefile                   # Convenience targets
+└── pyproject.toml             # Dependencies and pytest config
 ```
 
-## Setup
-
-### Prerequisites
+## Requirements
 
 - Python 3.12+
-- [uv](https://docs.astral.sh/uv/) — install with:
-  ```bash
-  # Windows (PowerShell)
-  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+- [uv](https://docs.astral.sh/uv/) for dependency management and command execution
+- Optional: `make` if you want to use the helper targets from the Makefile
 
-  # macOS / Linux
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  ```
+Install `uv` if needed:
 
-### Installation
+```bash
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
-1. Clone or download the project
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
 
-2. Create a virtual environment (optional but recommended):
-   ```bash
-   python3 -m venv .venv
-   source .venv/bin/activate
-   ```
+## Quick Start
 
-3. Install uv (if not already installed):
-   ```bash
-   # Windows (PowerShell)
-   powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+1. Install dependencies:
 
-   # macOS / Linux
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-   ```
+```bash
+uv sync --extra dev
+```
 
-4. Sync dependencies:
-   ```bash
-   uv sync --extra dev
-   ```
+2. Regenerate stubs if you change `proto/employee.proto`:
 
-5. Generate gRPC code from proto files:
-   ```bash
-   uv run python -m grpc_tools.protoc -I./proto --python_out=./app/pb2 --grpc_python_out=./app/pb2 ./proto/employee.proto
-   ```
+```bash
+uv run python -m grpc_tools.protoc -I./proto --python_out=./app/pb2 --grpc_python_out=./app/pb2 ./proto/employee.proto
+```
 
-   **Note**: If you regenerate the proto files, you may need to fix the imports in `app/pb2/employee_pb2_grpc.py`. Change `import employee_pb2` to `from . import employee_pb2` to use relative imports.
-
-## Running the Server
+3. Start the server on `localhost:50051`:
 
 ```bash
 uv run python -m app.server
 ```
 
-The server will start on `localhost:50051`
-
-**Important**: This is a gRPC server (uses HTTP/2 with binary Protocol Buffers), not a REST API. You cannot access it with a web browser. Use the gRPC client instead (see next section).
-
-## Using the Client
-
-### Testing the Server
-
-1. In one terminal, start the server:
-   ```bash
-   uv run python -m app.server
-   ```
-
-2. In another terminal, run the example client:
-   ```bash
-   uv run python -m app.client
-   ```
-
-   The client will create, list, and delete employees on the running server.
-
-### Using the Client Programmatically
-
-You can also use the client in your own Python code:
-
-```python
-import asyncio
-from app.client import EmployeeClient
-
-async def main():
-    client = EmployeeClient()
-    
-    # Create employee
-    response = await client.create_employee(
-        "John Doe",
-        "john@example.com",
-        "Engineering",
-        75000.0
-    )
-    print(f"Created: {response.employee.name}")
-    
-    # List employees
-    employees = await client.list_employees()
-    print(f"Total: {len(employees.employees)}")
-    
-    await client.close()
-
-asyncio.run(main())
-```
-
-## Running Tests
+4. In another terminal, run the example client:
 
 ```bash
-uv run pytest
+uv run python -m app.client
 ```
 
-Run with verbose output:
+5. Run the tests:
 
 ```bash
 uv run pytest -v
 ```
 
-Run specific test:
+## Makefile Shortcuts
+
+If you already have `make` available, the repository also exposes shortcuts:
+
+```bash
+make install
+make generate
+make run-server
+make run-client
+make test
+```
+
+These targets call the same underlying Python entry points, but they rely on `pip`, `python`, and `pytest` being available on your `PATH`.
+
+## Service Contract
+
+The `EmployeeService` defined in `proto/employee.proto` exposes five unary RPCs:
+
+| RPC | Request | Response | Notes |
+| --- | --- | --- | --- |
+| `CreateEmployee` | `CreateEmployeeRequest` | `EmployeeResponse` | Creates a new employee and assigns an ID |
+| `GetEmployee` | `GetEmployeeRequest` | `EmployeeResponse` | Returns `NOT_FOUND` when the ID does not exist |
+| `ListEmployees` | `Empty` | `ListEmployeesResponse` | Returns all employees in insertion order |
+| `UpdateEmployee` | `UpdateEmployeeRequest` | `EmployeeResponse` | Replaces all mutable employee fields |
+| `DeleteEmployee` | `DeleteEmployeeRequest` | `EmployeeResponse` | Removes and returns the deleted employee |
+
+The employee model contains these fields:
+
+- `id`
+- `name`
+- `email`
+- `department`
+- `salary`
+
+## Running and Using the Client
+
+The sample client in `app/client.py` uses `grpc.aio` and demonstrates the full CRUD sequence against a running server:
+
+- create an employee
+- fetch the employee by ID
+- list all employees
+- update the employee
+- delete the employee
+
+You can also import the client into your own async code:
+
+```python
+import asyncio
+from app.client import EmployeeClient
+
+
+async def main() -> None:
+    client = EmployeeClient()
+    try:
+        created = await client.create_employee(
+            "John Doe",
+            "john@example.com",
+            "Engineering",
+            75000.0,
+        )
+        print(created.employee.id)
+
+        employees = await client.list_employees()
+        print(len(employees.employees))
+    finally:
+        await client.close()
+
+
+asyncio.run(main())
+```
+
+## Testing Strategy
+
+The tests in `tests/test_employee_service.py` instantiate `EmployeeServicer` directly and use a lightweight mock gRPC context to verify:
+
+- successful CRUD flows
+- not-found behavior for missing employees
+- response payload contents
+- gRPC status handling for error cases
+
+Run a single test with:
 
 ```bash
 uv run pytest tests/test_employee_service.py::test_create_employee -v
 ```
 
-## API Operations
+## Implementation Notes
 
-### CreateEmployee
-Creates a new employee
-- **Input**: name, email, department, salary
-- **Output**: Employee object with assigned ID
+- `proto/employee.proto` is the source of truth for the wire contract.
+- Generated files live in `app/pb2/` and are already checked in.
+- The server uses an in-memory `dict[int, Employee]`, so data is lost when the process stops.
+- This is a gRPC service, not a REST API, so a browser request to `http://localhost:50051` is not a valid way to test it.
 
-### GetEmployee
-Retrieves an employee by ID
-- **Input**: employee ID
-- **Output**: Employee object
+## Troubleshooting
 
-### ListEmployees
-Lists all employees
-- **Input**: None
-- **Output**: List of Employee objects
-
-### UpdateEmployee
-Updates an existing employee
-- **Input**: ID, name, email, department, salary
-- **Output**: Updated Employee object
-
-### DeleteEmployee
-Deletes an employee
-- **Input**: employee ID
-- **Output**: Deleted Employee object
-
-## Understanding the Code
-
-### Proto File (`proto/employee.proto`)
-
-Defines the message types and service interface:
-
-- **Messages**: Employee, CreateEmployeeRequest, GetEmployeeRequest, etc.
-- **Service**: EmployeeService with 5 RPC methods
-
-### Server (`app/server.py`)
-
-Implements the EmployeeService with:
-- In-memory data store (for demo purposes)
-- Error handling and logging
-- gRPC status codes for different scenarios
-
-### Client (`app/client.py`)
-
-Provides an async Python client interface to call gRPC methods
-
-### Tests (`tests/test_employee_service.py`)
-
-Unit tests for all service operations using a mock context
-
-## Dependencies
-
-- **grpcio**: gRPC framework
-- **grpcio-tools**: Tools for generating code from proto files
-- **protobuf**: Protocol Buffer runtime
-- **pytest**: Testing framework
-- **pytest-asyncio**: Async test support
-
-## Key Differences from FastAPI Sample
-
-| Feature | FastAPI | gRPC |
-|---------|---------|------|
-| Protocol | HTTP/REST | Binary (HTTP/2) |
-| Data Format | JSON | Protocol Buffers |
-| Code Generation | Manual | Auto-generated from .proto |
-| Performance | Good | Very Fast (binary protocol) |
-| Type Safety | Runtime validation | Compile-time |
-| Tooling | General HTTP tools | gRPC-specific tools |
-
-## Next Steps
-
-1. **Persistence**: Replace in-memory store with a database (PostgreSQL, MongoDB, etc.)
-2. **Authentication**: Add gRPC interceptors for authentication
-3. **Streaming**: Implement bidirectional streaming for real-time updates
-4. **Deployment**: Deploy to Kubernetes or Cloud Run
-5. **Load Testing**: Use ghz for gRPC load testing
-6. **Monitoring**: Add observability with OpenTelemetry
+- If you change the proto, regenerate the stubs before running the server or tests.
+- If generated-code and runtime versions drift, re-run `uv sync --extra dev` and regenerate the stubs.
+- If the client cannot connect, verify the server is running on port `50051`.
 
 ## Resources
 
 - [gRPC Python Documentation](https://grpc.io/docs/languages/python/)
-- [Protocol Buffers Guide](https://developers.google.com/protocol-buffers)
-- [gRPC Best Practices](https://grpc.io/docs/guides/performance-best-practices/)
+- [Protocol Buffers Guide](https://protobuf.dev/)
+- [grpcurl](https://github.com/fullstorydev/grpcurl) for manual gRPC calls
